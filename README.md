@@ -79,6 +79,27 @@ Coordinates can be typed in several formats:
 - RA (hours): `5.5881`, `05h35m17.3s`, `05:35:17.3`, or in degrees with `83.82d`
 - Dec (degrees): `-5.3911`, `-05d23m28s`, `-05:23:28`
 
+## Terminal experience
+
+- **Colors.** `OK` is green, `KO` and errors are red, `Busy` is yellow, `Ok` is green, `Alert` is red. Colors are off when the output is not a terminal, with `--no-color`, or when the `NO_COLOR` environment variable is set. On Windows 10+ the script asks the console to enable ANSI sequences (developed and tested on Linux; the Windows path has not been tested yet).
+- **Live progress.** Waits (connecting, selecting in an agent, parking, slewing, focuser moves, exposures) refresh a single status line with a spinner, the elapsed time and, when available, the current position or gap to the target, instead of scrolling lines. When the output goes to a pipe or a file, you get an occasional plain line instead.
+- **Dashboard for `watch`.** On a terminal, `watch` shows a full-screen dashboard (hardware connection, mount RA/Dec, park and tracking state, focuser position and temperature, imager process, latest events) refreshed twice a second. Press `q`, Space or Ctrl+C to leave. In a pipe or with `--quiet` it falls back to a log of property changes.
+- **Tables and summaries.** `discover`, `connect`, `disconnect` and the agent selections print aligned tables, and each command ends with a single `OK` / `KO` verdict line.
+- **Actionable errors.** A refusal says what to do next, for example *Mount parked: run `unpark` (menu 3), then try again* in interactive mode, or the exact command line to run otherwise.
+- **Stop key.** During a slew, a park, a focuser move or an exposure, press **Space** (or `q`, or Ctrl+C) to send the matching abort immediately. It is inactive when stdin is not a terminal. Tested on Linux; the Windows implementation (`msvcrt`) has not been tested yet.
+- **Comfortable input.** Line editing and history (in memory only, never saved to disk) where Python's `readline` is available, Tab completion of menu commands and device names, and the last choices of the session (target, send path, refine, exposure, frame type, image folder) proposed as defaults.
+- **Language.** The interface is available in French and English. Use `--lang fr|en`, or `INDIGO_LANG`, otherwise it follows the system locale.
+- **Output modes.** `--quiet` keeps only steps, errors and summaries. `--log FILE` also writes the output, timestamped, to a file. `--format json` prints the command result as JSON on stdout (the text goes to stderr) for scripts.
+- **Exit codes.** `0` on success, `1` when a command failed or was refused, `130` when interrupted.
+
+```bash
+# Machine-readable result, text on stderr
+python3 indigo_probe.py 192.168.1.19 9624 discover --format json > devices.json
+python3 indigo_probe.py 192.168.1.19 9624 slew --lat=51.5 --lon=-0.12 --format json | jq .slew.altitude_deg
+```
+
+`--format json` cannot prompt, so give it everything on the command line (`--lat`, `--lon`, `--image-dir`, `--yes`).
+
 ## Safety features
 
 - **Dry run by default.** `slew`, `focuser` and `capture` print the plan and the exact JSON messages and send nothing without `--execute`.
@@ -87,7 +108,7 @@ Coordinates can be typed in several formats:
 - **Sun protection:** when the Sun is up, a real slew within 30° of it is refused unless `--allow-sun` (only use that when no optics are mounted).
 - **Mechanical limits:** in `--ha` mode the declination must stay above 55° unless `--force`; the focuser refuses moves above `--max-steps` (default 1000) or outside its reported limits; captures longer than `--max-exposure` (default 10 s) are refused.
 - **Park check:** a real slew is refused if the mount is parked or its park state is unknown.
-- **Ctrl+C aborts:** it sends `MOUNT_ABORT_MOTION`, `FOCUSER_ABORT_MOTION` or `AGENT_ABORT_PROCESS` depending on what is running.
+- **Ctrl+C or Space aborts:** it sends `MOUNT_ABORT_MOTION`, `FOCUSER_ABORT_MOTION` or `AGENT_ABORT_PROCESS` depending on what is running.
 
 ## How it works
 
@@ -136,6 +157,11 @@ Run `python3 indigo_probe.py --help` for the full list. Frequently used options:
 | `--frame {dark,light,bias,flat}` | capture | Frame type (default `dark`) |
 | `--blob {url,never}` | capture | Ask the server for image URLs instead of pushing bytes |
 | `-v` | all | Print every message sent |
+| `--lang {fr,en}` | all | Interface language (default: `INDIGO_LANG`, then the system locale) |
+| `--no-color` | all | Disable colors (`NO_COLOR` is honored too) |
+| `-q`, `--quiet` | all | Reduced output |
+| `--format {text,json}` | all | `json` prints the result as JSON on stdout, text on stderr |
+| `--log FILE` | all | Also write the output, timestamped, to a file |
 
 ## Notes and limitations
 
